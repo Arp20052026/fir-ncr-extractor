@@ -547,25 +547,25 @@ if st.button("PROCESS") and files:
             " "
         )
 
-        # ==========================
-        # BATTERY
-        # ==========================
+       # ==========================
+       # BATTERY
+       # ==========================
 
-        battery_ids = re.findall(
-            r'INSMOMAH[A-Z0-9]+',
-            property_text,
-            re.I
-        )
+        battery_ids = []
 
-        battery_ids = list(
-            dict.fromkeys(
-                battery_ids
-            )
-        )
+        # 1️⃣ Try property text first (normal case)
+        battery_ids += re.findall(r'INSMOMAH[A-Z0-9]+', property_text or "", re.I)
 
-        battery = ",".join(
-            battery_ids
-        )
+        # 2️⃣ If nothing found, fallback to full document text
+        if not battery_ids:
+            battery_ids += re.findall(r'INSMOMAH[A-Z0-9]+', full_text or "", re.I)
+
+        # 3️⃣ Remove duplicates (always run this)
+        battery_ids = list(dict.fromkeys(battery_ids))
+
+        # Final output
+        battery = ",".join(battery_ids)
+        battery = ",".join(battery_ids)
 
         # ==========================
         # CHASSIS
@@ -610,7 +610,47 @@ if st.button("PROCESS") and files:
 
             if m:
                 chassis = m.group(1).strip()
+                
+        # ==========================
+        # FALLBACK CHASSIS EXTRACTION
+        # ==========================
 
+        if chassis == "":
+
+            sources = [
+                property_text,
+                property_text_raw,
+                full_text
+            ]
+
+            for src in sources:
+
+                if not src:
+                    continue
+
+                txt = src.replace(
+                    "\n",
+                    "/"
+                )
+
+                # battery immediately followed by chassis
+                m = re.search(
+                    r'INSMOMAH[A-Z0-9]+/([A-Z0-9]{15,25})',
+                    txt,
+                    re.I
+                )
+
+                if m:
+
+                    candidate = m.group(1).strip()
+
+                    if (
+                        re.search(r'[A-Z]', candidate)
+                        and re.search(r'\d', candidate)
+                    ):
+
+                        chassis = candidate
+                        break
         rows.append({
 
             "File": file.name,
