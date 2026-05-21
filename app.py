@@ -547,24 +547,39 @@ if st.button("PROCESS") and files:
             " "
         )
 
-       # ==========================
-       # BATTERY
-       # ==========================
+        # ==========================
+        # BATTERY
+        # ==========================
 
         battery_ids = []
 
-        # 1️⃣ Try property text first (normal case)
-        battery_ids += re.findall(r'INSMOMAH[A-Z0-9]+', property_text or "", re.I)
+        # 1️⃣ Search inside property section first
+        battery_ids.extend(
+            re.findall(
+                r'\bINSMOMAH[A-Z0-9]+\b',
+                property_text or "",
+                re.I
+            )
+        )
 
-        # 2️⃣ If nothing found, fallback to full document text
-        if not battery_ids:
-            battery_ids += re.findall(r'INSMOMAH[A-Z0-9]+', full_text or "", re.I)
+        # 2️⃣ Also search whole PDF
+        battery_ids.extend(
+            re.findall(
+                r'\bINSMOMAH[A-Z0-9]+\b',
+                full_text or "",
+                re.I
+            )
+        )
 
-        # 3️⃣ Remove duplicates (always run this)
-        battery_ids = list(dict.fromkeys(battery_ids))
+        # 3️⃣ Remove duplicates while keeping order
+        battery_ids = list(
+            dict.fromkeys(
+                x.upper().strip()
+                for x in battery_ids
+            )
+        )
 
-        # Final output
-        battery = ",".join(battery_ids)
+        # Final battery value
         battery = ",".join(battery_ids)
 
         # ==========================
@@ -613,44 +628,52 @@ if st.button("PROCESS") and files:
                 
         # ==========================
         # FALLBACK CHASSIS EXTRACTION
+        # WHOLE PDF SEARCH
         # ==========================
 
         if chassis == "":
 
-            sources = [
-                property_text,
-                property_text_raw,
-                full_text
-            ]
+            # search whole PDF
+            candidates = re.findall(
+                r'[A-Z][A-Z0-9]{14,19}',
+                full_text.upper()
+            )
 
-            for src in sources:
+            cleaned = []
 
-                if not src:
+            for c in candidates:
+
+                c = c.strip().upper()
+
+                # ignore battery ids
+                if c.startswith("INSMOMAH"):
                     continue
 
-                txt = src.replace(
-                    "\n",
-                    "/"
-                )
+                # must contain letters + digits
+                if not (
+                    re.search(r'[A-Z]', c)
+                    and re.search(r'\d', c)
+                ):
+                    continue
 
-                # battery immediately followed by chassis
-                m = re.search(
-                    r'INSMOMAH[A-Z0-9]+/([A-Z0-9]{15,25})',
-                    txt,
-                    re.I
-                )
+                # avoid ordinary words
+                if c.isalpha():
+                    continue
 
-                if m:
+                # minimum digits
+                if len(re.findall(r'\d', c)) < 4:
+                    continue
 
-                    candidate = m.group(1).strip()
+                # chassis length
+                if not (15 <= len(c) <= 18):
+                    continue
 
-                    if (
-                        re.search(r'[A-Z]', candidate)
-                        and re.search(r'\d', candidate)
-                    ):
+                cleaned.append(c)
 
-                        chassis = candidate
-                        break
+            cleaned = list(dict.fromkeys(cleaned))
+
+            if cleaned:
+                chassis = cleaned[0]
         rows.append({
 
             "File": file.name,
