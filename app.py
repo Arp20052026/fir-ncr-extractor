@@ -173,6 +173,7 @@ if st.button("PROCESS") and files:
 
         full_text = text
         text = text.replace("\n", " ")
+        
 
         # ==========================
         # DETECT COMPLAINT FORMAT
@@ -216,6 +217,16 @@ if st.button("PROCESS") and files:
 
         if m:
             fir = m.group(1).strip()
+        if fir == "":
+
+            m = re.search(
+                r'FIR\s*NO\..*?:\s*([0-9]{6,10})',
+                full_text,
+                re.I | re.S
+            )
+
+            if m:
+                fir = m.group(1).strip()
 
         # ==========================
         # NCR
@@ -455,6 +466,46 @@ if st.button("PROCESS") and files:
 
                     date_to = m.group(1)
                     time_to = m.group(2)
+        if date_from == "":
+
+            m = re.search(
+                r'Date\s*From.*?:\s*(\d{2}/\d{2}/\d{4})',
+                full_text,
+                re.I
+            )
+
+            if m:
+                date_from = m.group(1)
+        if date_to == "":
+
+            m = re.search(
+                r'Date\s*To.*?:\s*(\d{2}/\d{2}/\d{4})',
+                full_text,
+                re.I
+            )
+
+            if m:
+                date_to = m.group(1)
+        if time_from == "":
+
+            m = re.search(
+                r'Time\s*From.*?:\s*([0-9:]+)',
+                full_text,
+                re.I
+            )
+
+            if m:
+                time_from = m.group(1)
+        if time_to == "":
+
+            m = re.search(
+                r'Time\s*To.*?:\s*([0-9:]+)',
+                full_text,
+                re.I
+            )
+
+            if m:
+                time_to = m.group(1)
 
         # ==========================
         # ADDRESS
@@ -617,11 +668,42 @@ if st.button("PROCESS") and files:
 
         else:
 
+            # Old FIR format
             m = re.search(
-                r'Chassis\s*(?:No|Number)?\s*[:\-]?\s*([A-Z0-9]+)',
+                r'Chassis\s*(?:No|Number)?\s*[:\-]?\s*([A-Z0-9]{15,20})',
                 property_text,
-                re.I | re.S
+                re.I
             )
+
+            if m:
+                chassis = m.group(1).strip()
+
+            # New FIR format
+            if chassis == "":
+
+                m = re.search(
+                    r'Chassis.*?Number\s*:\s*([A-Z0-9]{15,20})',
+                    property_text_raw,
+                    re.I | re.S
+                )
+
+                if m:
+                    chassis = m.group(1).strip()
+        if chassis == "":
+
+            m = re.search(
+                r'Chassis\s*Number\s*[:\-]?\s*([A-Z0-9]{10,25})',
+                property_text_raw,
+                re.I
+            )
+
+            if not m:
+
+                m = re.search(
+                    r'Chassis\s*Number\s*[:\-]?\s*([A-Z0-9]{10,25})',
+                    full_text,
+                    re.I
+                )
 
             if m:
                 chassis = m.group(1).strip()
@@ -633,10 +715,17 @@ if st.button("PROCESS") and files:
 
         if chassis == "":
 
-            # search whole PDF
-            candidates = re.findall(
-                r'[A-Z][A-Z0-9]{14,19}',
+            # Remove Battery IDs first
+            search_text = re.sub(
+                r'INSMOMAH[A-Z0-9]+',
+                '',
                 full_text.upper()
+            )
+
+            # Find all possible chassis values
+            candidates = re.findall(
+                r'\b[A-Z][A-Z0-9]{14,19}\b',
+                search_text
             )
 
             cleaned = []
@@ -645,26 +734,22 @@ if st.button("PROCESS") and files:
 
                 c = c.strip().upper()
 
-                # ignore battery ids
-                if c.startswith("INSMOMAH"):
-                    continue
-
-                # must contain letters + digits
+                # Must contain both letters and digits
                 if not (
                     re.search(r'[A-Z]', c)
                     and re.search(r'\d', c)
                 ):
                     continue
 
-                # avoid ordinary words
+                # Ignore plain words
                 if c.isalpha():
                     continue
 
-                # minimum digits
+                # At least 4 digits
                 if len(re.findall(r'\d', c)) < 4:
                     continue
 
-                # chassis length
+                # Length check
                 if not (15 <= len(c) <= 18):
                     continue
 
