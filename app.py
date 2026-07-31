@@ -532,10 +532,30 @@ if st.button("PROCESS") and files:
 
         elif fir != "":
 
+            # Old FIR format
             address = get(
                 r'Address\s*:\s*(.*?)\s*\(c\)',
                 text
             )
+
+            # New FIR format
+            if address == "":
+
+                m = re.search(
+                    r'\(b\)\s*Address.*?:\s*(.*?)\s*\(c\)',
+                    full_text,
+                    re.I | re.S
+                )
+
+                if not m:
+                    m = re.search(
+                        r'\(b\)\s*Address.*?:\s*(.*)',
+                        full_text,
+                        re.I
+                    )
+
+                if m:
+                    address = m.group(1).strip()
 
         else:
 
@@ -769,7 +789,7 @@ if st.button("PROCESS") and files:
             "Time From": time_from,
             "Date To": date_to,
             "Time To": time_to,
-            "Address": address,
+            "Place of Incident": address,
             "Battery ID": battery,
             "Chassis": chassis
 
